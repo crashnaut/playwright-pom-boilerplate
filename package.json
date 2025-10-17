@@ -1,0 +1,40 @@
+{
+  "name": "playwright-pom-boilerplate",
+  "version": "1.0.0",
+  "description": "Playwright Page Object Model boilerplate for E2E testing",
+  "main": "index.js",
+  "scripts": {
+    "test": "playwright test",
+    "test:headed": "playwright test --headed",
+    "test:ui": "playwright test --ui",
+    "test:debug": "playwright test --debug",
+    "test:e2e": "playwright test tests/e2e",
+    "test:smoke": "playwright test tests/smoke",
+    "test:local": "ENVIRONMENT=local playwright test",
+    "test:dev": "ENVIRONMENT=dev playwright test",
+    "test:staging": "ENVIRONMENT=staging playwright test",
+    "report": "playwright show-report playwright-report",
+    "codegen": "playwright codegen",
+    "install-browsers": "playwright install",
+    "docker:build": "docker build -f Dockerfile.playwright -t playwright-pom .",
+    "docker:test:local": "docker run --rm -v $(pwd)/playwright-report:/app/playwright-report -v $(pwd)/test-results:/app/test-results playwright-pom pnpm test:local",
+    "docker:test:dev": "docker run --rm -v $(pwd)/playwright-report:/app/playwright-report playwright-pom pnpm test:dev",
+    "docker:test:smoke": "docker run --rm playwright-pom pnpm test:smoke"
+  },
+  "packageManager": "pnpm@9.0.0",
+  "keywords": [
+    "playwright",
+    "e2e",
+    "testing",
+    "automation",
+    "page-object-model"
+  ],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "@playwright/test": "^1.47.0",
+    "@types/node": "^22.5.4",
+    "typescript": "^5.6.2"
+  }
+}
+

@@ -1,0 +1,105 @@
+name: Playwright Tests (Dev Environment)
+
+# Runs tests against deployed .dev environment
+# Triggered manually or after deployment
+
+on:
+  workflow_dispatch:  # Manual trigger
+    inputs:
+      environment:
+        description: 'Environment to test'
+        required: true
+        default: 'dev'
+        type: choice
+        options:
+          - dev
+          - staging
+          - production
+  
+  # Uncomment if you want to trigger after deployment
+  # deployment_status:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    # Uncomment if using deployment_status trigger:
+    # if: github.event.deployment_status.state == 'success'
+    
+    env:
+      FORCE_COLOR: 1
+      ENVIRONMENT: ${{ github.event.inputs.environment || 'dev' }}
+    
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: 'npm'
+      
+      # If you use pnpm, uncomment:
+      # - name: Setup pnpm
+      #   uses: pnpm/action-setup@v2
+      #   with:
+      #     version: 8
+      
+      - name: Build Playwright Docker Image
+        run: npm run docker:build
+      
+      - name: Run Playwright Tests Against ${{ env.ENVIRONMENT }}
+        id: playwright_tests
+        continue-on-error: true
+        run: |
+          set +e
+          
+          # Create directory for test results
+          mkdir -p playwright-report
+          
+          # Run tests in Docker against deployed environment
+          # No dev server needed - tests hit external URL
+          docker run --rm \
+            -e CI=true \
+            -e ENVIRONMENT=${{ env.ENVIRONMENT }} \
+            -v $(pwd)/playwright-report:/app/playwright-report \
+            playwright-pom pnpm test:${{ env.ENVIRONMENT }}
+          
+          exit_code=$?
+          echo "exit_code=$exit_code" >> $GITHUB_OUTPUT
+          exit $exit_code
+      
+      - name: Generate Test Summary
+        if: always()
+        run: |
+          echo "# 🎭 Playwright Test Results (${{ env.ENVIRONMENT }})" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          
+          if [ "${{ steps.playwright_tests.outputs.exit_code }}" = "0" ]; then
+            echo "## ✅ All Tests Passed" >> $GITHUB_STEP_SUMMARY
+          else
+            echo "## ❌ Tests Failed" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "Exit code: ${{ steps.playwright_tests.outputs.exit_code }}" >> $GITHUB_STEP_SUMMARY
+          fi
+          
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "🌍 Environment: **${{ env.ENVIRONMENT }}**" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "📊 View detailed report in artifacts below" >> $GITHUB_STEP_SUMMARY
+      
+      - name: Upload HTML Report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report-${{ env.ENVIRONMENT }}
+          path: playwright-report/
+          retention-days: 90
+      
+      # Optional: Post results to Slack, Teams, etc.
+      # - name: Notify on Failure
+      #   if: failure()
+      #   run: |
+      #     # Add your notification logic here
+      #     echo "Tests failed on ${{ env.ENVIRONMENT }}"
+

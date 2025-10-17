@@ -1,0 +1,84 @@
+name: Playwright Smoke Tests
+
+# Quick smoke tests that can run frequently
+# Can be scheduled to run periodically to monitor app health
+
+on:
+  workflow_dispatch:  # Manual trigger
+  
+  # Uncomment to run on schedule (every 6 hours)
+  # schedule:
+  #   - cron: '0 */6 * * *'
+  
+  # Uncomment to run after every push to main
+  # push:
+  #   branches:
+  #     - main
+
+jobs:
+  smoke-test:
+    runs-on: ubuntu-latest
+    
+    env:
+      FORCE_COLOR: 1
+      ENVIRONMENT: dev  # or staging/production
+    
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: 'npm'
+      
+      - name: Build Playwright Docker Image
+        run: npm run docker:build
+      
+      - name: Run Smoke Tests
+        id: smoke_tests
+        continue-on-error: true
+        run: |
+          set +e
+          
+          # Run only smoke tests
+          docker run --rm \
+            -e CI=true \
+            -e ENVIRONMENT=${{ env.ENVIRONMENT }} \
+            playwright-pom pnpm test:smoke
+          
+          exit_code=$?
+          echo "exit_code=$exit_code" >> $GITHUB_OUTPUT
+          exit $exit_code
+      
+      - name: Generate Summary
+        if: always()
+        run: |
+          echo "# 💨 Smoke Test Results" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          
+          if [ "${{ steps.smoke_tests.outputs.exit_code }}" = "0" ]; then
+            echo "## ✅ Smoke Tests Passed" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "Application critical paths are working correctly." >> $GITHUB_STEP_SUMMARY
+          else
+            echo "## 🚨 Smoke Tests Failed" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "⚠️ Critical application paths are broken!" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "Exit code: ${{ steps.smoke_tests.outputs.exit_code }}" >> $GITHUB_STEP_SUMMARY
+          fi
+      
+      # Optional: Send notifications on failure
+      # - name: Notify on Failure
+      #   if: failure()
+      #   uses: slackapi/slack-github-action@v1
+      #   with:
+      #     payload: |
+      #       {
+      #         "text": "🚨 Smoke tests failed on ${{ env.ENVIRONMENT }}!"
+      #       }
+      #   env:
+      #     SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+

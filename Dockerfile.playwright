@@ -1,0 +1,42 @@
+# Dockerfile for running Playwright tests
+# Uses official Playwright image with pre-installed browsers
+
+FROM mcr.microsoft.com/playwright:v1.47.0-noble
+
+WORKDIR /app
+
+# Install pnpm (or use npm if preferred)
+RUN npm install -g pnpm
+
+# Copy package files for dependency installation
+COPY package.json package-lock.json* pnpm-lock.yaml* ./
+
+# Install dependencies
+# Note: If using private npm packages, build with: 
+#   docker build --secret id=npm,src=$HOME/.npmrc -f Dockerfile.playwright -t playwright-pom .
+# And uncomment the RUN command below
+RUN pnpm install --frozen-lockfile
+
+# Uncomment if you need to mount .npmrc for private packages:
+# RUN --mount=type=secret,id=npm,target=/tmp/.npmrc \
+#     cp /tmp/.npmrc ~/.npmrc && \
+#     pnpm install --frozen-lockfile && \
+#     rm ~/.npmrc
+
+# Copy project files
+COPY . .
+
+# If your application needs to be built, uncomment and adjust:
+# RUN pnpm build
+
+# Expose port for local development server
+# (Used when webServer config starts dev server)
+EXPOSE 3000
+
+# Set environment variables
+ENV NODE_OPTIONS="--max_old_space_size=4096"
+ENV FORCE_COLOR=1
+
+# Default command (can be overridden)
+CMD ["pnpm", "test"]
+
